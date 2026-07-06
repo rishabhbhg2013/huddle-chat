@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huddle Workspace</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="huddle-app">
+        <nav id="workspace-sidebar">
+            <div id="workspace-list"></div>
+            <button class="ws-icon add-btn" onclick="toggleModal('ws-modal')">+</button>
+        </nav>
+
+        <aside id="sidebar">
+            <div class="sidebar-header">
+                <h2 id="active-ws-title">No Workspace</h2>
+            </div>
+            
+            <div class="sidebar-section">
+                <div class="section-heading-row">
+                    <span class="section-title">Channels</span>
+                    <button class="add-sub-btn" onclick="toggleModal('channel-modal')">+</button>
+                </div>
+                <ul id="rooms-list"></ul>
+            </div>
+
+            <div class="sidebar-section" style="margin-top:20px;">
+                <div class="section-heading-row">
+                    <span class="section-title">Members</span>
+                    <button class="add-sub-btn" onclick="toggleModal('member-modal')">+</button>
+                </div>
+            </div>
+
+            <div style="margin-top:auto; padding:20px;">
+                <a href="/logout" style="color:#5f6368; font-size:13px; text-decoration:none; font-weight:500;">Sign out</a>
+            </div>
+        </aside>
+
+        <main id="chat-area">
+            <header id="chat-header">
+                <div class="header-left">
+                    <span class="header-hashtag">#</span>
+                    <h3 id="current-room-title">select-a-channel</h3>
+                </div>
+                
+                <div id="profile-trigger" onclick="toggleModal('profile-modal')" style="margin-left:auto; display:flex; align-items:center; gap:10px; cursor:pointer; background:#f1f3f4; padding:6px 12px; border-radius:20px;" title="View or Edit Profile">
+                    <img id="current-user-avatar" src="" style="width:24px; height:24px; border-radius:4px; object-fit:cover;">
+                    <span id="current-user-display" style="font-size:13px; color:#1d1c1d; font-weight:700;"></span>
+                    <span id="current-user-status-emoji" style="font-size:12px;"></span>
+                </div>
+            </header>
+            
+            <div id="messages"></div>
+            
+            <div id="input-container">
+                <form id="chat-form">
+                    <input id="message-input" type="text" placeholder="Choose a channel first..." autocomplete="off" disabled required />
+                    <button type="submit" id="send-btn">
+                        <svg viewBox="0 0 24 24" class="send-icon"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                    </button>
+                </form>
+            </div>
+        </main>
+    </div>
+
+    <div id="profile-modal" class="modal">
+        <div class="modal-content" style="max-width: 420px; padding: 24px;">
+            <span class="close" onclick="toggleModal('profile-modal')">&times;</span>
+            <h3 style="margin-bottom:15px;">Edit Profile Details</h3>
+            
+            <div style="display:flex; gap:15px; align-items:center; margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid #eee;">
+                <img id="modal-profile-preview" src="" style="width:64px; height:64px; border-radius:8px; object-fit:cover; border:1px solid #ccc;">
+                <div>
+                    <button type="button" class="auth-btn" style="padding:5px 10px; margin:0; font-size:12px; width:auto;" onclick="document.getElementById('avatar-file-input').click()">Upload Photo</button>
+                    <input type="file" id="avatar-file-input" accept="image/*" style="display:none;" onchange="uploadAvatar(this)">
+                </div>
+            </div>
+
+            <form id="edit-profile-form">
+                <label style="font-size:12px; font-weight:700; color:#1d1c1d;">Full Display Name</label>
+                <input type="text" id="prof-display-name" class="auth-input" placeholder="e.g. Rishabh Sharma" required style="margin-bottom:12px;">
+                
+                <label style="font-size:12px; font-weight:700; color:#1d1c1d;">Job Title / Role</label>
+                <input type="text" id="prof-job-title" class="auth-input" placeholder="e.g. Lead Developer" style="margin-bottom:12px;">
+                
+                <label style="font-size:12px; font-weight:700; color:#1d1c1d;">Status Message / Emoji</label>
+                <input type="text" id="prof-status" class="auth-input" placeholder="e.g. 💻 Coding or 🌴 OOO" style="margin-bottom:20px;">
+                
+                <button type="submit" class="auth-btn">Save Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="ws-modal" class="modal">
+        <div class="modal-content"><span class="close" onclick="toggleModal('ws-modal')">&times;</span>
+            <h3>Create Workspace</h3>
+            <form action="/api/workspaces" method="POST"><input type="text" name="name" placeholder="Workspace Name" required class="auth-input" autocomplete="off"><button type="submit" class="auth-btn">Create</button></form>
+        </div>
+    </div>
+    <div id="channel-modal" class="modal">
+        <div class="modal-content"><span class="close" onclick="toggleModal('channel-modal')">&times;</span>
+            <h3>Create Channel</h3>
+            <form id="create-channel-form"><input type="text" id="new-channel-name" placeholder="e.g. marketing" required class="auth-input" autocomplete="off"><button type="submit" class="auth-btn">Add Channel</button></form>
+        </div>
+    </div>
+    <div id="member-modal" class="modal">
+        <div class="modal-content"><span class="close" onclick="toggleModal('member-modal')">&times;</span>
+            <h3>Invite Peer</h3>
+            <form id="add-member-form"><input type="text" id="invite-username" placeholder="Teammate's Username" required class="auth-input" autocomplete="off"><button type="submit" class="auth-btn">Send Invite</button></form>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let currentUser = "";
+        let currentWorkspaceId = null;
+        let currentChannelId = null;
+
+        const wsList = document.getElementById('workspace-list');
+        const roomsList = document.getElementById('rooms-list');
+        const messagesDiv = document.getElementById('messages');
+        const messageInput = document.getElementById('message-input');
+        const chatForm = document.getElementById('chat-form');
+
+        function hydrateIdentityMetrics() {
+            fetch('/api/init-workspace')
+                .then(res => {
+                    if (!res.ok) throw new Error();
+                    return res.json();
+                })
+                .then(data => {
+                    currentUser = data.username;
+                    
+                    document.getElementById('current-user-display').textContent = data.displayName;
+                    document.getElementById('current-user-avatar').src = data.avatarUrl;
+                    document.getElementById('modal-profile-preview').src = data.avatarUrl;
+                    
+                    const statusMatch = data.customStatus.match(/^[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}]/u);
+                    document.getElementById('current-user-status-emoji').textContent = statusMatch ? statusMatch[0] : (data.customStatus ? '💬' : '');
+
+                    document.getElementById('prof-display-name').value = data.displayName;
+                    document.getElementById('prof-job-title').value = data.jobTitle;
+                    document.getElementById('prof-status').value = data.customStatus;
+                    
+                    if(data.workspaces.length > 0 && !currentWorkspaceId) {
+                        renderWorkspaces(data.workspaces);
+                        switchWorkspace(data.workspaces[0].id, data.workspaces[0].name);
+                    }
+                }).catch(() => window.location.href = '/login.html');
+        }
+        hydrateIdentityMetrics();
+
+        document.getElementById('edit-profile-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            fetch('/api/user/profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    displayName: document.getElementById('prof-display-name').value,
+                    jobTitle: document.getElementById('prof-job-title').value,
+                    customStatus: document.getElementById('prof-status').value
+                })
+            }).then(() => {
+                toggleModal('profile-modal');
+                hydrateIdentityMetrics();
+                if(currentChannelId) switchChannel(currentChannelId, document.getElementById('current-room-title').textContent);
+            });
+        });
+
+        function uploadAvatar(input) {
+            if (!input.files || !input.files[0]) return;
+            const formData = new FormData();
+            formData.append('avatar', input.files[0]);
+            fetch('/api/user/avatar', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(() => {
+                    hydrateIdentityMetrics();
+                    setTimeout(() => { if (currentChannelId) switchChannel(currentChannelId, document.getElementById('current-room-title').textContent); }, 300);
+                });
+        }
+
+        function renderWorkspaces(list) {
+            wsList.innerHTML = list.map(ws => `<div class="ws-icon" id="ws-${ws.id}" onclick="switchWorkspace(${ws.id}, '${ws.name}')">${ws.name.charAt(0).toUpperCase()}</div>`).join('');
+        }
+
+        function switchWorkspace(id, name) {
+            currentWorkspaceId = id;
+            document.getElementById('active-ws-title').textContent = name;
+            document.querySelectorAll('.ws-icon').forEach(el => el.classList.remove('active'));
+            if(document.getElementById(`ws-${id}`)) document.getElementById(`ws-${id}`).classList.add('active');
+
+            fetch(`/api/channels/${id}`)
+                .then(res => res.json())
+                .then(channels => {
+                    roomsList.innerHTML = channels.map(ch => `<li class="room-item" id="ch-item-${ch.id}" onclick="switchChannel(${ch.id}, '${ch.name}')"><span class="hashtag">#</span> ${ch.name}</li>`).join('');
+                    if(channels.length > 0) switchChannel(channels[0].id, channels[0].name);
+                });
+        }
+
+        function switchChannel(id, name) {
+            currentChannelId = id;
+            document.getElementById('current-room-title').textContent = name;
+            document.querySelectorAll('.room-item').forEach(el => el.classList.remove('active'));
+            if(document.getElementById(`ch-item-${id}`)) document.getElementById(`ch-item-${id}`).classList.add('active');
+
+            messageInput.disabled = false;
+            messageInput.placeholder = `Message #${name}`;
+            messagesDiv.innerHTML = '';
+            socket.emit('join scope', { workspaceId: currentWorkspaceId, channelId: currentChannelId });
+
+            fetch(`/api/messages/${currentWorkspaceId}/${currentChannelId}`)
+                .then(res => res.json())
+                .then(history => {
+                    history.forEach(msg => {
+                        appendMessageNode(msg.username, msg.text, msg.timestamp, msg.avatar_url, msg.display_name, msg.job_title, msg.custom_status);
+                    });
+                });
+        }
+
+        chatForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            socket.emit('chat message', { user: currentUser, text: messageInput.value });
+            messageInput.value = '';
+        });
+
+        function appendMessageNode(user, text, timestamp, avatarUrl, displayName, jobTitle, customStatus) {
+            const wrapper = document.createElement('div');
+            wrapper.classList.add('message-row');
+            const timeStr = new Date(timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            const src = avatarUrl || `https://ui-avatars.com/api/?name=${user}`;
+            const nameToUse = displayName || user;
+            const titleToUse = jobTitle ? ` • ${jobTitle}` : '';
+            const statusToUse = customStatus ? ` <span class="msg-status-tip" title="${customStatus}">💬</span>` : '';
+
+            wrapper.innerHTML = `
+                <img class="avatar" src="${src}" style="width:36px; height:36px; border-radius:4px; object-fit:cover; border:1px solid #eee;">
+                <div class="message-content">
+                    <div class="message-meta">
+                        <span class="author" style="font-weight:900; color:#1d1c1d;">${nameToUse}</span>
+                        <span style="font-size:11px; color:#616061; font-weight:400;">${titleToUse} ${statusToUse}</span>
+                        <span class="timestamp">${timeStr}</span>
+                    </div>
+                    <div class="message-text">${text}</div>
+                </div>`;
+            messagesDiv.appendChild(wrapper);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        socket.on('chat message', (data) => {
+            appendMessageNode(data.user, data.text, data.timestamp, data.avatar_url, data.displayName, data.jobTitle, data.customStatus);
+        });
+
+        document.getElementById('create-channel-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            fetch(`/api/workspaces/${currentWorkspaceId}/channels`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ channelName: document.getElementById('new-channel-name').value })
+            }).then(() => {
+                toggleModal('channel-modal');
+                document.getElementById('new-channel-name').value = '';
+                switchWorkspace(currentWorkspaceId, document.getElementById('active-ws-title').textContent);
+            });
+        });
+
+        document.getElementById('add-member-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inviteField = document.getElementById('invite-username');
+            fetch(`/api/workspaces/${currentWorkspaceId}/members`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: inviteField.value.trim() })
+            }).then(async (res) => {
+                if (!res.ok) throw new Error(await res.text());
+                alert(`Added!`);
+                toggleModal('member-modal');
+                inviteField.value = '';
+            }).catch(err => alert(`Failed: ${err.message}`));
+        });
+
+        function toggleModal(id) {
+            const m = document.getElementById(id);
+            m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+        }
+    </script>
+</body>
+</html>

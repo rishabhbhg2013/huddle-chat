@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Huddle - Reset Password</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <h2 class="auth-title">Choose New Password</h2>
+        <form action="/reset-password" method="POST" class="auth-form">
+            <input type="hidden" name="token" id="token-field">
+            <input type="password" name="password" class="auth-input" placeholder="Type new password" required />
+            <button type="submit" class="auth-btn">Update Password</button>
+        </form>
+    </div>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        document.getElementById('token-field').value = urlParams.get('token');
+    </script>
+</body>
+</html>

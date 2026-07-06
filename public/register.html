@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Huddle - Create Account</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <div class="auth-logo">
+            <div class="logo-icon">H</div>
+            <h1>Huddle</h1>
+        </div>
+        
+        <h2 class="auth-title">Create your identity</h2>
+        
+        <form action="/register" method="POST" class="auth-form">
+            <input 
+                type="text" 
+                name="username" 
+                class="auth-input" 
+                placeholder="Choose Username" 
+                required 
+                autocomplete="off" 
+            />
+            <input 
+                type="password" 
+                name="password" 
+                class="auth-input" 
+                placeholder="Choose Password" 
+                required 
+            />
+            <button type="submit" class="auth-btn">Register</button>
+        </form>
+        
+        <p class="auth-footer">
+            Have an account? <a href="/login.html" class="auth-link">Sign in</a>
+        </p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Huddle - Forgot Password</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="auth-body">
+    <div class="auth-container">
+        <h2 class="auth-title">Recover Account</h2>
+        
+        <form action="/forgot-password" method="POST" class="auth-form">
+            <input type="text" name="username" class="auth-input" placeholder="Enter Username" required autocomplete="off" />
+            <button type="submit" class="auth-btn">Generate Reset Link</button>
+        </form>
+        
+        <p class="auth-footer"><a href="/login.html" class="auth-link">Back to login</a></p>
+    </div>
+</body>
+</html>
